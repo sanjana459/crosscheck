@@ -1,0 +1,50 @@
+{
+  "runtime": "Dataproc Serverless 2.2 (Spark 3.5), us-central1, 4-core driver + 2x4-core executors",
+  "trials": [
+    {
+      "seed": 0,
+      "dataproc_rows": 111,
+      "crosscheck_rows": 111,
+      "identical_to_crosscheck": true,
+      "dataproc_equals_local_spark_rows": true,
+      "keys_compared": 3049015,
+      "dataproc_spark_s": 46.5
+    },
+    {
+      "seed": 1,
+      "dataproc_rows": 111,
+      "crosscheck_rows": 111,
+      "identical_to_crosscheck": true,
+      "dataproc_equals_local_spark_rows": true,
+      "keys_compared": 3049015,
+      "dataproc_spark_s": 45.6
+    },
+    {
+      "seed": 2,
+      "dataproc_rows": 109,
+      "crosscheck_rows": 109,
+      "identical_to_crosscheck": true,
+      "dataproc_equals_local_spark_rows": true,
+      "keys_compared": 3049015,
+      "dataproc_spark_s": 47.13
+    },
+    {
+      "seed": 3,
+      "dataproc_rows": 110,
+      "crosscheck_rows": 110,
+      "identical_to_crosscheck": true,
+      "dataproc_equals_local_spark_rows": true,
+      "keys_compared": 3049015,
+      "dataproc_spark_s": 44.01
+    },
+    {
+      "seed": 4,
+      "dataproc_rows": 112,
+      "crosscheck_rows": 112,
+      "identical_to_crosscheck": true,
+      "dataproc_equals_local_spark_rows": true,
+      "keys_compared": 3049015,
+      "dataproc_spark_s": 46.68
+    }
+  ]
+}

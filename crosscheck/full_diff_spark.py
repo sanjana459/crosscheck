@@ -36,10 +36,12 @@ def full_diff(spark, a_path: str, b_path: str):
 
 
 def run(a_path, b_path, out, master="local[*]") -> dict:
+    """master="cluster" means: leave the master to whatever submitted the job (Dataproc)."""
     from pyspark.sql import SparkSession
-    spark = (SparkSession.builder.appName("crosscheck-full-diff").master(master)
-             .config("spark.sql.shuffle.partitions", "16").config("spark.ui.enabled", "false")
-             .config("spark.driver.memory", "3g").getOrCreate())
+    b = SparkSession.builder.appName("crosscheck-full-diff").config("spark.sql.shuffle.partitions", "16")
+    if master != "cluster":
+        b = b.master(master).config("spark.ui.enabled", "false").config("spark.driver.memory", "3g")
+    spark = b.getOrCreate()
     spark.sparkContext.setLogLevel("ERROR")
     t0 = time.perf_counter()
     try:
@@ -50,10 +52,15 @@ def run(a_path, b_path, out, master="local[*]") -> dict:
         by_type = {r["type"]: r["count"] for r in disc.groupBy("type").count().collect()}
         m = {"keys_compared": keys_compared, "discrepancies": sum(by_type.values()), "by_type": by_type,
              "seconds": round(time.perf_counter() - t0, 2), "master": master}
+        if out.startswith("gs://"):
+            # plain open() cannot write to GCS, so let Spark write the metrics next to the results
+            spark.createDataFrame([(json.dumps(m),)], ["value"]).coalesce(1) \
+                .write.mode("overwrite").text(f"{out}/full_diff_metrics")
     finally:
         spark.stop()
-    with open(f"{out}/full_diff_metrics.json", "w") as f:
-        json.dump(m, f, indent=2)
+    if not out.startswith("gs://"):
+        with open(f"{out}/full_diff_metrics.json", "w") as f:
+            json.dump(m, f, indent=2)
     return m
 
 

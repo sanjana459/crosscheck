@@ -60,7 +60,7 @@ It still reads and hashes every row once. What it saves is the record level comp
 
 ### The oracle
 
-`full_diff_spark.py` does the straightforward version: collapse each side to one row per key, full outer join on `(item_id, store_id, sales_date)`, classify. It uses the same labels as the reconciler so the two outputs can be compared directly. It runs on Spark `local[*]` here and is written so the same file can be submitted to Dataproc.
+`full_diff_spark.py` does the straightforward version: collapse each side to one row per key, full outer join on `(item_id, store_id, sales_date)`, classify. It uses the same labels as the reconciler so the two outputs can be compared directly. The pipeline runs it on Spark `local[*]`, and the same file also runs unchanged on Dataproc Serverless (see below).
 
 ### Fault injection
 
@@ -108,7 +108,9 @@ The 50 the tree didn't catch are the exact duplicates. Those get removed in the 
 
 One honest caveat: fewer rows compared did not mean faster here. The reconciler is single threaded Python and spent 2 to 4.5 minutes per trial hashing 6.1 million rows, while the Spark full diff took 1 to 2 minutes. The win is in how much detailed comparison you avoid, and that gets bigger the more of your data already matches. Making the hashing itself fast (vectorized, or distributed in Spark) is the obvious next step.
 
-The raw numbers for every trial are in `results/run_001/`.
+**On Dataproc.** I also ran the oracle for all five trials on GCP with Dataproc Serverless (runtime 2.2, Spark 3.5, us-central1, a 4 core driver and two 4 core executors), reading the A and B snapshots from a GCS bucket. Each batch compared all 3,049,015 keys and its Spark work took 44 to 47 seconds, against 79 to 115 seconds on the laptop. Every batch took about two and a half minutes end to end once you count startup. For all five trials the Dataproc output was identical row for row to the local Spark run and to CROSSCHECK's own discrepancy list. All five runs together used well under a dollar of trial credit.
+
+The raw numbers for every trial are in `results/run_001/`, and the Dataproc runs are in `results/run_001/dataproc_oracle.json`.
 
 ## Running it
 
@@ -132,6 +134,17 @@ airflow dags test crosscheck -c '{"run":"run_001","crash_after_batches":5}'
 
 Reports go to `data/lake/reports/<run>/`.
 
+To run the oracle on Dataproc Serverless instead, put the snapshots and the script in a bucket and submit one batch per trial:
+
+```bash
+gcloud storage cp -r data/lake/path_a/latest gs://BUCKET/path_a/
+gcloud storage cp -r data/lake/faulty_b/run_001/seed_0_prepared gs://BUCKET/faulty_b/
+gcloud storage cp crosscheck/full_diff_spark.py gs://BUCKET/code/
+PROJECT=my-project BUCKET=gs://BUCKET scripts/dataproc_oracle.sh 0
+```
+
+The default subnet in the region needs Private Google Access turned on, and the Compute Engine default service account needs the Dataproc Worker role. Results land in `gs://BUCKET/reports/trial_N/`.
+
 ## Local versus cloud
 
 I wanted this to run on a laptop with no cloud bill, so a few pieces have local stand-ins. The logic is the same either way.
@@ -140,7 +153,7 @@ I wanted this to run on a laptop with no cloud bill, so a few pieces have local 
 |---|---|---|
 | warehouse | DuckDB, same SQL | BigQuery, see `sql/bigquery/` |
 | object storage | `data/lake/`, with atomic never-overwrite writes | a GCS bucket |
-| Spark | `local[*]` | Dataproc |
+| Spark | `local[*]` | Dataproc Serverless, run and checked (`scripts/dataproc_oracle.sh`) |
 | Kafka | Apache Kafka binary in KRaft mode | same |
 | data | `gen_m5.py` | the real M5 files |
 
@@ -167,6 +180,7 @@ crosscheck/
   pipeline.py          stages shared by the CLI and Airflow
 dags/crosscheck_dag.py
 sql/bigquery/          the cloud version of Path A
+scripts/dataproc_oracle.sh  submit the oracle to Dataproc Serverless
 tests/
 results/run_001/       numbers from the full run
 ```
