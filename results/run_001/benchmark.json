@@ -1,0 +1,122 @@
+{
+  "trials": 5,
+  "seeded_total": 500,
+  "detected_by_reconciliation": 450,
+  "detected_end_to_end": 500,
+  "false_positive_rows": 0,
+  "identical_to_spark_oracle": true,
+  "per_trial": [
+    {
+      "seed": 0,
+      "recon": 90,
+      "e2e": 100,
+      "fp": 0,
+      "suspicious_leaves": 96,
+      "detailed_keys": 8615,
+      "full_diff_keys": 3049015,
+      "reduction_x": 353.9,
+      "crosscheck_s": 126.95,
+      "spark_s": 88.11,
+      "oracle_agree": true
+    },
+    {
+      "seed": 1,
+      "recon": 90,
+      "e2e": 100,
+      "fp": 0,
+      "suspicious_leaves": 96,
+      "detailed_keys": 8615,
+      "full_diff_keys": 3049015,
+      "reduction_x": 353.9,
+      "crosscheck_s": 275.92,
+      "spark_s": 115.12,
+      "oracle_agree": true
+    },
+    {
+      "seed": 2,
+      "recon": 90,
+      "e2e": 100,
+      "fp": 0,
+      "suspicious_leaves": 94,
+      "detailed_keys": 8415,
+      "full_diff_keys": 3049015,
+      "reduction_x": 362.3,
+      "crosscheck_s": 154.47,
+      "spark_s": 79.38,
+      "oracle_agree": true
+    },
+    {
+      "seed": 3,
+      "recon": 90,
+      "e2e": 100,
+      "fp": 0,
+      "suspicious_leaves": 95,
+      "detailed_keys": 8515,
+      "full_diff_keys": 3049015,
+      "reduction_x": 358.1,
+      "crosscheck_s": 172.3,
+      "spark_s": 82.97,
+      "oracle_agree": true
+    },
+    {
+      "seed": 4,
+      "recon": 90,
+      "e2e": 100,
+      "fp": 0,
+      "suspicious_leaves": 97,
+      "detailed_keys": 8715,
+      "full_diff_keys": 3049015,
+      "reduction_x": 349.9,
+      "crosscheck_s": 145.36,
+      "spark_s": 67.4,
+      "oracle_agree": true
+    }
+  ],
+  "per_type": {
+    "conflicting_duplicate": {
+      "seeded": 50,
+      "detected_by_reconciliation": 50,
+      "detected_end_to_end": 50
+    },
+    "exact_duplicate": {
+      "seeded": 50,
+      "detected_by_reconciliation": 0,
+      "detected_end_to_end": 50
+    },
+    "extra_record": {
+      "seeded": 50,
+      "detected_by_reconciliation": 50,
+      "detected_end_to_end": 50
+    },
+    "key_corruption_date": {
+      "seeded": 25,
+      "detected_by_reconciliation": 25,
+      "detected_end_to_end": 25
+    },
+    "key_corruption_store": {
+      "seeded": 50,
+      "detected_by_reconciliation": 50,
+      "detected_end_to_end": 50
+    },
+    "missing_record": {
+      "seeded": 75,
+      "detected_by_reconciliation": 75,
+      "detected_end_to_end": 75
+    },
+    "null_quantity": {
+      "seeded": 25,
+      "detected_by_reconciliation": 25,
+      "detected_end_to_end": 25
+    },
+    "sum_preserving_pair": {
+      "seeded": 50,
+      "detected_by_reconciliation": 50,
+      "detected_end_to_end": 50
+    },
+    "value_corruption": {
+      "seeded": 125,
+      "detected_by_reconciliation": 125,
+      "detected_end_to_end": 125
+    }
+  }
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "items_per_leaf": 1,
+    "leaves_a": 30490,
+    "suspicious_leaves": 96,
+    "detailed_keys": 8615,
+    "full_diff_keys": 3049015,
+    "reduction_x": 353.9,
+    "discrepancies": 111,
+    "seconds": 242.81
+  },
+  {
+    "items_per_leaf": 5,
+    "leaves_a": 6130,
+    "suspicious_leaves": 95,
+    "detailed_keys": 52615,
+    "full_diff_keys": 3049015,
+    "reduction_x": 57.9,
+    "discrepancies": 111,
+    "seconds": 273.21
+  },
+  {
+    "items_per_leaf": 10,
+    "leaves_a": 3090,
+    "suspicious_leaves": 92,
+    "detailed_keys": 95515,
+    "full_diff_keys": 3049015,
+    "reduction_x": 31.9,
+    "discrepancies": 111,
+    "seconds": 348.29
+  },
+  {
+    "items_per_leaf": 25,
+    "leaves_a": 1260,
+    "suspicious_leaves": 92,
+    "detailed_keys": 229115,
+    "full_diff_keys": 3049015,
+    "reduction_x": 13.3,
+    "discrepancies": 111,
+    "seconds": 149.47
+  },
+  {
+    "items_per_leaf": 50,
+    "leaves_a": 650,
+    "suspicious_leaves": 89,
+    "detailed_keys": 424415,
+    "full_diff_keys": 3049015,
+    "reduction_x": 7.2,
+    "discrepancies": 111,
+    "seconds": 191.07
+  }
+]

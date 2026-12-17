@@ -1,0 +1,32 @@
+{
+  "producer": {
+    "sent": 3049000,
+    "delivered": 3049000,
+    "failed": 0,
+    "seconds": 34.83
+  },
+  "final_lag": {
+    "0": {
+      "committed": 1035900,
+      "end": 1035900,
+      "lag": 0
+    },
+    "1": {
+      "committed": 1001600,
+      "end": 1001600,
+      "lag": 0
+    },
+    "2": {
+      "committed": 1011500,
+      "end": 1011500,
+      "lag": 0
+    }
+  },
+  "consumer_crash": {
+    "exit_code": 17,
+    "stdout": "{\"crashed_after_upload\": {\"consumed\": 50000, \"written\": 50000, \"quarantined\": 0, \"batches\": 5, \"commits\": 4}}"
+  },
+  "consumer_final": "{\"consumed\": 3009000, \"written\": 3009000, \"quarantined\": 0, \"batches\": 301, \"commits\": 301}",
+  "parquet_files": 306,
+  "seconds": 89.8
+}

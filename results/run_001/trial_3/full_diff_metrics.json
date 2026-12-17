@@ -1,0 +1,12 @@
+{
+  "keys_compared": 3049015,
+  "discrepancies": 110,
+  "by_type": {
+    "VALUE_MISMATCH": 50,
+    "EXTRA_IN_B": 15,
+    "MISSING_IN_B": 30,
+    "DUPLICATE_KEY_B": 15
+  },
+  "seconds": 82.97,
+  "master": "local[*]"
+}

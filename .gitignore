@@ -1,0 +1,11 @@
+.venv/
+.venv-airflow/
+.tools/
+data/
+__pycache__/
+.pytest_cache/
+*.pyc
+.DS_Store
+spark-warehouse/
+metastore_db/
+derby.log

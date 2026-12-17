@@ -1,0 +1,29 @@
+{
+  "rows_a": 3049000,
+  "rows_b": 3049000,
+  "rows_hashed": 6098000,
+  "items_per_leaf": 1,
+  "leaves_a": 30490,
+  "leaves_b": 30500,
+  "nodes_compared": {
+    "root": 1,
+    "store": 10,
+    "dept": 70,
+    "leaf": 22110
+  },
+  "build_seconds": 171.3,
+  "suspicious_leaves": 95,
+  "detailed_keys": 8515,
+  "detailed_rows": 17000,
+  "full_diff_keys": 3049015,
+  "discrepancies": 110,
+  "reduction_x": 358.1,
+  "roots_equal": false,
+  "seconds": 172.3,
+  "by_type": {
+    "MISSING_IN_B": 30,
+    "EXTRA_IN_B": 15,
+    "DUPLICATE_KEY_B": 15,
+    "VALUE_MISMATCH": 50
+  }
+}

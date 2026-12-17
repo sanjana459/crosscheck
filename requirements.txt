@@ -1,0 +1,6 @@
+pyarrow
+pandas
+duckdb
+confluent-kafka
+pyspark==3.5.3
+pytest
