@@ -110,11 +110,13 @@ One honest caveat: fewer rows compared did not mean faster here. The reconciler 
 
 **On Dataproc.** I also ran the oracle for all five trials on GCP with Dataproc Serverless (runtime 2.2, Spark 3.5, us-central1, a 4 core driver and two 4 core executors), reading the A and B snapshots from a GCS bucket. Each batch compared all 3,049,015 keys and its Spark work took 44 to 47 seconds, against 79 to 115 seconds on the laptop. Every batch took about two and a half minutes end to end once you count startup. For all five trials the Dataproc output was identical row for row to the local Spark run and to CROSSCHECK's own discrepancy list. All five runs together used well under a dollar of trial credit.
 
-The raw numbers for every trial are in `results/run_001/`, and the Dataproc runs are in `results/run_001/dataproc_oracle.json`.
+**Fully on GCP (run_002).** I then ran the whole pipeline a second time through Airflow with the cloud pieces switched on. Path A loaded the raw CSVs into BigQuery, built the star schema there, passed every validation (3,049,000 fact rows, no duplicate keys, nulls or orphans) and exported Parquet A to GCS as 5 shards. Before trusting it I compared that export with the DuckDB output: the same 3,049,000 rows with the same types, and 0 rows different in either direction. The Kafka consumer wrote 306 Parquet B files straight into the bucket with never-overwrite uploads. It was still crashed on purpose after batch 5, and prepare removed exactly the 10,000 replayed duplicates. All five trials then ran their oracle on Dataproc. The results came out the same as run_001: 500 of 500 faults found end to end, 450 by the tree alone, 0 false positives, and identical to the Dataproc oracle in every trial. The faults landed in slightly different places, so the dirty leaf counts were 93 to 96 and the reduction was 354x to 367x. The leaf sweep gave the same curve (354x, 58x, 32x, 13x, 7x).
+
+The raw numbers for every trial are in `results/run_001/` and `results/run_002/`, and the standalone Dataproc runs are in `results/run_001/dataproc_oracle.json`.
 
 ## Running it
 
-Everything runs locally. You need Python 3.12, Java 17 and Apache Kafka 3.9. The scripts expect a JDK in `.tools/jdk` and Kafka in `.tools/kafka`, and `scripts/env.sh` puts them on your path.
+By default everything runs locally. You need Python 3.12, Java 17 and Apache Kafka 3.9. The scripts expect a JDK in `.tools/jdk` and Kafka in `.tools/kafka`, and `scripts/env.sh` puts them on your path.
 
 ```bash
 uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
@@ -145,14 +147,24 @@ PROJECT=my-project BUCKET=gs://BUCKET scripts/dataproc_oracle.sh 0
 
 The default subnet in the region needs Private Google Access turned on, and the Compute Engine default service account needs the Dataproc Worker role. Results land in `gs://BUCKET/reports/trial_N/`.
 
+To run the whole pipeline on GCP, log in once with `gcloud auth application-default login`, create a bucket in us-central1, and set a few variables before the same CLI or Airflow command:
+
+```bash
+export CC_GCS_BUCKET=my-bucket CC_GCP_PROJECT=my-project
+export CC_DATAPROC=1                 # optional: oracle on Dataproc instead of local Spark
+airflow dags test crosscheck -c '{"run":"run_002","crash_after_batches":5}'
+```
+
+With `CC_GCS_BUCKET` set, Path A runs in BigQuery (dataset `crosscheck`, override with `CC_BQ_DATASET`) and exports to `gs://BUCKET/path_a/`, and the consumer writes Parquet B to `gs://BUCKET/path_b/<run>/`. The reconciler still runs on the machine running the pipeline, against local copies it pulls down. You need pyarrow 22 or newer, since older versions cannot read the Parquet files BigQuery exports.
+
 ## Local versus cloud
 
-I wanted this to run on a laptop with no cloud bill, so a few pieces have local stand-ins. The logic is the same either way.
+I wanted this to run on a laptop with no cloud bill, so a few pieces have local stand-ins. The logic is the same either way, and run_002 used the GCP column for all of them.
 
 | piece | locally | on GCP |
 |---|---|---|
-| warehouse | DuckDB, same SQL | BigQuery, see `sql/bigquery/` |
-| object storage | `data/lake/`, with atomic never-overwrite writes | a GCS bucket |
+| warehouse | DuckDB, same SQL | BigQuery, run and checked (`sql/bigquery/`) |
+| object storage | `data/lake/`, with atomic never-overwrite writes | a GCS bucket, same never-overwrite rule |
 | Spark | `local[*]` | Dataproc Serverless, run and checked (`scripts/dataproc_oracle.sh`) |
 | Kafka | Apache Kafka binary in KRaft mode | same |
 | data | `gen_m5.py` | the real M5 files |
@@ -178,9 +190,11 @@ crosscheck/
   inject.py            fault injection with a ledger
   evaluate.py          scoring
   pipeline.py          stages shared by the CLI and Airflow
+  gcp.py               GCS and BigQuery helpers for cloud mode
 dags/crosscheck_dag.py
 sql/bigquery/          the cloud version of Path A
 scripts/dataproc_oracle.sh  submit the oracle to Dataproc Serverless
 tests/
-results/run_001/       numbers from the full run
+results/run_001/       numbers from the local run
+results/run_002/       numbers from the run on BigQuery, GCS and Dataproc
 ```

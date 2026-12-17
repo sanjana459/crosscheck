@@ -1,0 +1,13 @@
+{
+  "keys_compared": 3049015,
+  "discrepancies": 108,
+  "by_type": {
+    "DUPLICATE_KEY_B": 13,
+    "VALUE_MISMATCH": 50,
+    "MISSING_IN_B": 30,
+    "EXTRA_IN_B": 15
+  },
+  "seconds": 47.28,
+  "master": "cluster",
+  "dataproc_batch": "cc-run-002-trial-2-1797544618"
+}

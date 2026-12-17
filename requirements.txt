@@ -1,6 +1,8 @@
-pyarrow
+pyarrow>=22  # older versions cannot read the Parquet BigQuery exports
 pandas
 duckdb
 confluent-kafka
 pyspark==3.5.3
 pytest
+google-cloud-bigquery
+google-cloud-storage

@@ -1,4 +1,4 @@
-"""Path B, step 2: read Kafka, validate, batch, write Parquet B, THEN commit offsets.
+"""Path B, step 2: read Kafka, validate, batch, write Parquet B to GCS, THEN commit offsets.
 
 Order per batch:  poll -> validate -> batch -> write Parquet -> commit offsets.
 That is at-least-once: a crash between the write and the commit replays the batch,
@@ -70,25 +70,29 @@ def validate(raw: bytes, lo: dt.date, hi: dt.date) -> dict:
     return {"item_id": ev["item_id"], "store_id": ev["store_id"], "sales_date": d, "units_sold": u}
 
 
-def write_object(dest_dir: Path, rows: list) -> Path:
-    """Stand-in for GCS blob.upload_from_file(if_generation_match=0): all-or-nothing, never overwrite."""
+def write_object(dest_dir, rows: list):
+    """Publish one batch as a new Parquet object: all-or-nothing, never overwrite.
+    dest_dir is a GCS prefix like "path_b/run_001" in cloud mode, else a local folder."""
     buf = io.BytesIO()
     pq.write_table(pa.Table.from_pylist(rows, schema=SCHEMA), buf)
+    if isinstance(dest_dir, str):
+        from crosscheck import gcp
+        return gcp.upload_bytes_once(dest_dir, f"part-{uuid.uuid4().hex}.parquet", buf.getvalue())
     dest_dir.mkdir(parents=True, exist_ok=True)
     final = dest_dir / f"part-{uuid.uuid4().hex}.parquet"
     tmp = dest_dir / f".tmp-{final.name}"
     tmp.write_bytes(buf.getvalue())
     if final.exists():
         raise FileExistsError(final)
-    os.replace(tmp, final)          # atomic publish, like a GCS object finalize
+    os.replace(tmp, final)          # atomic publish, the local version of a GCS object finalize
     return final
 
 
 def run(run_id: str, topic=config.TOPIC, group=None, batch_size=10_000, idle_flush_s=1.0,
         crash_after_batches: int | None = None, max_idle_s: float | None = None) -> dict:
     group = group or f"crosscheck-{run_id}"
-    out = config.path_b_raw(run_id)
-    qdir = out / "_quarantine"
+    out = f"path_b/{run_id}" if config.CLOUD else config.path_b_raw(run_id)
+    qdir = f"{out}/_quarantine" if config.CLOUD else out / "_quarantine"
     lo, hi = window()
     stats = {"consumed": 0, "written": 0, "quarantined": 0, "batches": 0, "commits": 0}
     batch, offsets, bad = [], {}, []
@@ -107,9 +111,14 @@ def run(run_id: str, topic=config.TOPIC, group=None, batch_size=10_000, idle_flu
 
     def flush():
         if bad:
-            qdir.mkdir(parents=True, exist_ok=True)
-            with open(qdir / f"quarantine-{uuid.uuid4().hex}.jsonl", "w") as f:
-                f.writelines(json.dumps(b) + "\n" for b in bad)
+            body = "".join(json.dumps(b) + "\n" for b in bad)
+            name = f"quarantine-{uuid.uuid4().hex}.jsonl"
+            if config.CLOUD:
+                from crosscheck import gcp
+                gcp.upload_bytes_once(qdir, name, body.encode())
+            else:
+                qdir.mkdir(parents=True, exist_ok=True)
+                (qdir / name).write_text(body)
         if batch:
             write_object(out, batch)
             stats["written"] += len(batch); stats["batches"] += 1

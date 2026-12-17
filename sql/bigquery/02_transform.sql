@@ -1,4 +1,5 @@
--- BigQuery dialect of crosscheck/path_a_warehouse.py (identical logic; DuckDB runs it locally).
+-- Path A star schema on BigQuery. path_a_warehouse.run_bigquery() runs this file as is;
+-- the DuckDB version in path_a_warehouse.build() is the same logic for offline runs.
 DECLARE day_columns STRING;
 SET day_columns = (SELECT STRING_AGG(FORMAT('d_%d', n), ', ' ORDER BY n) FROM UNNEST(GENERATE_ARRAY(1842, 1941)) AS n);
 

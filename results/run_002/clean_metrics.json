@@ -1,0 +1,24 @@
+{
+  "rows_a": 3049000,
+  "rows_b": 3049000,
+  "rows_hashed": 6098000,
+  "items_per_leaf": 1,
+  "leaves_a": 30490,
+  "leaves_b": 30490,
+  "nodes_compared": {
+    "root": 1,
+    "store": 0,
+    "dept": 0,
+    "leaf": 0
+  },
+  "build_seconds": 256.85,
+  "suspicious_leaves": 0,
+  "detailed_keys": 0,
+  "detailed_rows": 0,
+  "full_diff_keys": 3049000,
+  "discrepancies": 0,
+  "reduction_x": null,
+  "roots_equal": true,
+  "seconds": 261.14,
+  "by_type": {}
+}

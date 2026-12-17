@@ -1,0 +1,30 @@
+{
+  "warehouse": "BigQuery project-49865432-b14e-4fe9-864.crosscheck",
+  "raw_series": 30490,
+  "sales_long_rows": 3049000,
+  "fact_rows": 3049000,
+  "expected_rows": 3049000,
+  "duplicate_keys": 0,
+  "null_dates": 0,
+  "negative_units": 0,
+  "zero_sales_rows": 2024315,
+  "distinct_dates": 100,
+  "min_date": "2016-02-13",
+  "max_date": "2016-05-22",
+  "dim_product": 3049,
+  "dim_store": 10,
+  "dim_date": 100,
+  "orphan_products": 0,
+  "orphan_stores": 0,
+  "ok": true,
+  "problems": [],
+  "parquet_a": "gs://crosscheck-project-49865432-b14e-4fe9-864/path_a/latest",
+  "shards": [
+    "part-000000000000.parquet",
+    "part-000000000001.parquet",
+    "part-000000000002.parquet",
+    "part-000000000003.parquet",
+    "part-000000000004.parquet"
+  ],
+  "local_copy": "/Users/sanjanareddy/Documents/crosscheck/data/lake/path_a/latest"
+}

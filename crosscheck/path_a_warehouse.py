@@ -1,6 +1,7 @@
 """Path A: warehouse star schema -> Parquet A.
 
-Runs the same SQL as sql/bigquery/*.sql, on DuckDB so it works offline.
+With CC_GCS_BUCKET set it runs on BigQuery (sql/bigquery/02_transform.sql) and
+exports Parquet A to GCS. Otherwise the same logic runs on DuckDB, offline.
 Steps: load raw CSVs -> UNPIVOT last 100 days -> JOIN calendar -> fact_sales_daily
 -> dim_product / dim_store / dim_date -> validate -> EXPORT Parquet A.
 """
@@ -74,18 +75,7 @@ def validate(con) -> dict:
         "orphan_products": q("SELECT COUNT(*) FROM fact_sales_daily f ANTI JOIN dim_product p USING (item_id)"),
         "orphan_stores": q("SELECT COUNT(*) FROM fact_sales_daily f ANTI JOIN dim_store s USING (store_id)"),
     }
-    problems = []
-    if rep["fact_rows"] != expected or rep["sales_long_rows"] != expected:
-        problems.append("row count != series x 100 (calendar JOIN or UNPIVOT lost rows)")
-    for k in ("duplicate_keys", "null_dates", "negative_units", "orphan_products", "orphan_stores"):
-        if rep[k]:
-            problems.append(f"{k}={rep[k]}")
-    if rep["distinct_dates"] != config.N_DAYS:
-        problems.append("date window is not 100 days")
-    rep["ok"] = not problems
-    rep["problems"] = problems
-    if problems:
-        raise ValidationError("; ".join(problems))
+    _check(rep, expected)
     return rep
 
 
@@ -101,8 +91,88 @@ def export(con, out: Path):
     return sorted(p.name for p in out.glob("*.parquet"))
 
 
+BQ_SQL = config.ROOT / "sql" / "bigquery"
+
+
+def _bq_sql(name: str) -> str:
+    return (BQ_SQL / name).read_text().replace("crosscheck.", f"{config.BQ_DATASET}.")
+
+
+def run_bigquery(sales_csv=config.SALES_CSV, calendar_csv=config.CALENDAR_CSV, run_id="latest") -> dict:
+    """Path A on GCP: CSVs -> GCS -> BigQuery star schema -> validate -> EXPORT DATA to GCS.
+    The export is also pulled into data/lake/path_a/<run> as the reconciler's working copy."""
+    from google.cloud import bigquery
+    from crosscheck import gcp
+    bq, ds = gcp.bq_client(), config.BQ_DATASET
+    dataset = bigquery.Dataset(f"{bq.project}.{ds}")
+    dataset.location = config.GCP_REGION          # same region as the bucket, so EXPORT DATA can write to it
+    bq.create_dataset(dataset, exists_ok=True)
+    for csv, table in ((sales_csv, "raw_sales"), (calendar_csv, "raw_calendar")):
+        src = gcp.upload_file(Path(csv), "raw")
+        job = bq.load_table_from_uri(src, f"{ds}.{table}", job_config=bigquery.LoadJobConfig(
+            source_format="CSV", autodetect=True, skip_leading_rows=1, write_disposition="WRITE_TRUNCATE"))
+        job.result()
+    bq.query(_bq_sql("02_transform.sql")).result()
+
+    q = lambda sql: list(bq.query(sql.replace("crosscheck.", f"{ds}.")).result())[0][0]
+    f = "crosscheck.fact_sales_daily"
+    series = q("SELECT COUNT(*) FROM crosscheck.raw_sales")
+    expected = series * config.N_DAYS
+    rep = {
+        "warehouse": f"BigQuery {bq.project}.{ds}",
+        "raw_series": series,
+        "sales_long_rows": q("SELECT COUNT(*) FROM crosscheck.sales_long"),
+        "fact_rows": q(f"SELECT COUNT(*) FROM {f}"),
+        "expected_rows": expected,
+        "duplicate_keys": q(f"""SELECT COUNT(*) FROM (SELECT item_id, store_id, sales_date FROM {f}
+                                GROUP BY 1, 2, 3 HAVING COUNT(*) > 1)"""),
+        "null_dates": q(f"SELECT COUNTIF(sales_date IS NULL) FROM {f}"),
+        "negative_units": q(f"SELECT COUNTIF(units_sold < 0) FROM {f}"),
+        "zero_sales_rows": q(f"SELECT COUNTIF(units_sold = 0) FROM {f}"),
+        "distinct_dates": q(f"SELECT COUNT(DISTINCT sales_date) FROM {f}"),
+        "min_date": str(q(f"SELECT MIN(sales_date) FROM {f}")),
+        "max_date": str(q(f"SELECT MAX(sales_date) FROM {f}")),
+        "dim_product": q("SELECT COUNT(*) FROM crosscheck.dim_product"),
+        "dim_store": q("SELECT COUNT(*) FROM crosscheck.dim_store"),
+        "dim_date": q("SELECT COUNT(*) FROM crosscheck.dim_date"),
+        "orphan_products": q(f"""SELECT COUNT(*) FROM {f} x
+                                 WHERE NOT EXISTS (SELECT 1 FROM crosscheck.dim_product p WHERE p.item_id = x.item_id)"""),
+        "orphan_stores": q(f"""SELECT COUNT(*) FROM {f} x
+                               WHERE NOT EXISTS (SELECT 1 FROM crosscheck.dim_store s WHERE s.store_id = x.store_id)"""),
+    }
+    _check(rep, expected)
+
+    # Fresh snapshot prefix: overwrite=true in EXPORT DATA does not delete stale shards.
+    prefix = f"path_a/{run_id}"
+    gcp.delete_prefix(prefix)
+    bq.query(f"""EXPORT DATA OPTIONS (uri = '{gcp.uri(prefix)}/part-*.parquet', format = 'PARQUET', overwrite = true)
+                 AS SELECT item_id, store_id, sales_date, units_sold FROM {ds}.fact_sales_daily""").result()
+    rep["parquet_a"] = gcp.uri(prefix)
+    rep["shards"] = sorted(n.rsplit("/", 1)[1] for n in gcp.list_names(prefix))
+    gcp.download_prefix(prefix, config.path_a(run_id))
+    rep["local_copy"] = str(config.path_a(run_id))
+    return rep
+
+
+def _check(rep, expected):
+    problems = []
+    if rep["fact_rows"] != expected or rep["sales_long_rows"] != expected:
+        problems.append("row count != series x 100 (calendar JOIN or UNPIVOT lost rows)")
+    for k in ("duplicate_keys", "null_dates", "negative_units", "orphan_products", "orphan_stores"):
+        if rep[k]:
+            problems.append(f"{k}={rep[k]}")
+    if rep["distinct_dates"] != config.N_DAYS:
+        problems.append("date window is not 100 days")
+    rep["ok"] = not problems
+    rep["problems"] = problems
+    if problems:
+        raise ValidationError("; ".join(problems))
+
+
 def run(sales_csv=config.SALES_CSV, calendar_csv=config.CALENDAR_CSV, db=config.WAREHOUSE_DB,
         out=None, run_id="latest") -> dict:
+    if config.CLOUD and out is None:
+        return run_bigquery(sales_csv, calendar_csv, run_id)
     out = Path(out) if out else config.path_a(run_id)
     Path(db).parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(db))

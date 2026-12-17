@@ -31,7 +31,10 @@ def stage_path_b(run, partitions=3, crash_after_batches=None, batch_size=10_000,
     topic, group = f"{config.TOPIC}-{run}", f"crosscheck-{run}"
     kafka_admin.recreate_topic(topic, partitions)
     out = config.path_b_raw(run)
-    if out.exists():
+    if config.CLOUD:
+        from crosscheck import gcp
+        gcp.delete_prefix(f"path_b/{run}")
+    elif out.exists():
         import shutil
         shutil.rmtree(out)
     cmd = [sys.executable, "-m", "crosscheck.consumer", "--run", run, "--topic", topic, "--group", group,
@@ -55,15 +58,24 @@ def stage_path_b(run, partitions=3, crash_after_batches=None, batch_size=10_000,
         time.sleep(2)
     cons.terminate()                                # SIGTERM -> consumer flushes and exits cleanly
     cons_out = cons.communicate(timeout=60)[0].strip()
-    files = list(out.glob("part-*.parquet"))
-    return _rep(run, "path_b_ingest.json", {"producer": prod, "final_lag": lag, "consumer_crash": log["crash"],
+    if config.CLOUD:
+        files = [n for n in gcp.list_names(f"path_b/{run}") if n.rsplit("/", 1)[1].startswith("part-")]
+    else:
+        files = list(out.glob("part-*.parquet"))
+    return _rep(run, "path_b_ingest.json", {"parquet_b": gcp.uri(f"path_b/{run}") if config.CLOUD else str(out),"producer": prod, "final_lag": lag, "consumer_crash": log["crash"],
                                             "consumer_final": cons_out, "parquet_files": len(files),
                                             "seconds": round(time.time() - t0, 1)})
 
 
 def stage_prepare_b(run):
     expected = json.loads((config.reports(run) / "path_a_validation.json").read_text())["fact_rows"]
+    if config.CLOUD:
+        from crosscheck import gcp           # pull raw B down from GCS, push prepared B back up
+        gcp.download_prefix(f"path_b/{run}", config.path_b_raw(run))
     rep = prepare.prepare(config.path_b_raw(run), config.path_b_prepared(run), expected)
+    if config.CLOUD:
+        gcp.upload_dir(config.path_b_prepared(run), f"path_b_prepared/{run}")
+        rep["source"], rep["prepared"] = gcp.uri(f"path_b/{run}"), gcp.uri(f"path_b_prepared/{run}")
     _rep(run, "prepare_b.json", rep)
     if not rep["count_ok"]:
         raise RuntimeError(f"Parquet B incomplete: {rep['unique_keys']} keys, expected {expected}")
@@ -136,10 +148,42 @@ def stage_report(run, seeds):
 
 
 def run_oracle(a, b, out_dir):
-    """Run the Spark job in its own process, the way Dataproc would run a submitted job."""
+    """Run the Spark full diff: on Dataproc Serverless when CC_DATAPROC=1, else on local Spark."""
+    if config.DATAPROC:
+        return run_oracle_dataproc(b, out_dir)
     subprocess.check_call([sys.executable, "-m", "crosscheck.full_diff_spark", "--a", str(a), "--b", str(b),
                            "--out", str(out_dir)], stdout=subprocess.DEVNULL)
     return json.loads((Path(out_dir) / "full_diff_metrics.json").read_text())
+
+
+def run_oracle_dataproc(b, out_dir):
+    """Upload faulty B, submit full_diff_spark.py as a Dataproc Serverless batch that reads
+    Parquet A straight from BigQuery's export in GCS, then pull the results back."""
+    from crosscheck import gcp
+    run, name = Path(b).parent.name, Path(out_dir).name
+    b_prefix, out_prefix = f"faulty_b/{run}/{Path(b).name}", f"reports/{run}/{name}"
+    gcp.upload_dir(Path(b), b_prefix)
+    gcp.delete_prefix(out_prefix)
+    code = gcp.upload_file(Path(__file__).with_name("full_diff_spark.py"), "code")
+    batch = f"cc-{run}-{name}-{int(time.time())}".replace("_", "-").lower()
+    subprocess.check_call([config.GCLOUD, "dataproc", "batches", "submit", "pyspark", code,
+                           f"--region={config.GCP_REGION}", f"--batch={batch}", "--version=2.2",
+                           f"--deps-bucket=gs://{config.BUCKET}",
+                           "--properties=spark.driver.cores=4,spark.executor.cores=4,spark.executor.instances=2,"
+                           "spark.dynamicAllocation.maxExecutors=2",
+                           *([f"--project={config.GCP_PROJECT}"] if config.GCP_PROJECT else []),
+                           "--", "--a", gcp.uri("path_a/latest"), "--b", gcp.uri(b_prefix),
+                           "--out", gcp.uri(out_prefix), "--master", "cluster"],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    gcp.download_prefix(f"{out_prefix}/full_diff_discrepancies", Path(out_dir) / "full_diff_discrepancies")
+    tmp = Path(out_dir) / "_metrics"
+    gcp.download_prefix(f"{out_prefix}/full_diff_metrics", tmp)
+    m = json.loads(next(tmp.glob("part-*")).read_text())
+    m["dataproc_batch"] = batch
+    (Path(out_dir) / "full_diff_metrics.json").write_text(json.dumps(m, indent=2))
+    import shutil
+    shutil.rmtree(tmp)
+    return m
 
 
 def main(argv=None):

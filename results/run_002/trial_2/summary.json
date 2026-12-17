@@ -1,0 +1,111 @@
+{
+  "seed": 2,
+  "crosscheck": {
+    "rows_a": 3049000,
+    "rows_b": 3048998,
+    "rows_hashed": 6097998,
+    "items_per_leaf": 1,
+    "leaves_a": 30490,
+    "leaves_b": 30500,
+    "nodes_compared": {
+      "root": 1,
+      "store": 10,
+      "dept": 70,
+      "leaf": 23107
+    },
+    "build_seconds": 278.41999999999996,
+    "suspicious_leaves": 93,
+    "detailed_keys": 8315,
+    "detailed_rows": 16598,
+    "full_diff_keys": 3049015,
+    "discrepancies": 108,
+    "reduction_x": 366.7,
+    "roots_equal": false,
+    "seconds": 280.48,
+    "by_type": {
+      "VALUE_MISMATCH": 50,
+      "MISSING_IN_B": 30,
+      "EXTRA_IN_B": 15,
+      "DUPLICATE_KEY_B": 13
+    }
+  },
+  "score": {
+    "seeded": 100,
+    "detected_by_reconciliation": 90,
+    "detected_end_to_end": 100,
+    "recall_reconciliation": 0.9,
+    "recall_end_to_end": 1.0,
+    "false_positive_rows": 0,
+    "per_type": {
+      "conflicting_duplicate": {
+        "seeded": 10,
+        "detected_by_reconciliation": 10,
+        "detected_end_to_end": 10
+      },
+      "exact_duplicate": {
+        "seeded": 10,
+        "detected_by_reconciliation": 0,
+        "detected_end_to_end": 10
+      },
+      "extra_record": {
+        "seeded": 10,
+        "detected_by_reconciliation": 10,
+        "detected_end_to_end": 10
+      },
+      "key_corruption_date": {
+        "seeded": 5,
+        "detected_by_reconciliation": 5,
+        "detected_end_to_end": 5
+      },
+      "key_corruption_store": {
+        "seeded": 10,
+        "detected_by_reconciliation": 10,
+        "detected_end_to_end": 10
+      },
+      "missing_record": {
+        "seeded": 15,
+        "detected_by_reconciliation": 15,
+        "detected_end_to_end": 15
+      },
+      "null_quantity": {
+        "seeded": 5,
+        "detected_by_reconciliation": 5,
+        "detected_end_to_end": 5
+      },
+      "sum_preserving_pair": {
+        "seeded": 10,
+        "detected_by_reconciliation": 10,
+        "detected_end_to_end": 10
+      },
+      "value_corruption": {
+        "seeded": 25,
+        "detected_by_reconciliation": 25,
+        "detected_end_to_end": 25
+      }
+    },
+    "missed": []
+  },
+  "oracle": {
+    "keys_compared": 3049015,
+    "discrepancies": 108,
+    "by_type": {
+      "DUPLICATE_KEY_B": 13,
+      "VALUE_MISMATCH": 50,
+      "MISSING_IN_B": 30,
+      "EXTRA_IN_B": 15
+    },
+    "seconds": 47.28,
+    "master": "cluster",
+    "dataproc_batch": "cc-run-002-trial-2-1797544618"
+  },
+  "vs_oracle": {
+    "crosscheck": 108,
+    "oracle": 108,
+    "agree": 108,
+    "only_crosscheck": [],
+    "only_oracle": [],
+    "precision_vs_oracle": 1.0,
+    "recall_vs_oracle": 1.0,
+    "identical": true
+  }
+}
